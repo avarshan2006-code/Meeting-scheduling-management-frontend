@@ -28,10 +28,12 @@ export const AuthProvider = ({ children }) => {
       throw new Error("JWT token was not found in login response.");
     }
 
-    const loggedInUser = response.data.user || {
-      email,
-      role: response.data.role,
-    };
+    const loggedInUser = {
+  ...(response.data.user || {}),
+  name: response.data.user?.name || response.data.name,
+  email: response.data.user?.email || response.data.email || email,
+  role: response.data.user?.role || response.data.role,
+};
 
     localStorage.setItem("token", receivedToken);
     localStorage.setItem("user", JSON.stringify(loggedInUser));
