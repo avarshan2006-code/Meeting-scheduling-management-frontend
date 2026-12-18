@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 const api = axios.create({
@@ -18,5 +17,9 @@ api.interceptors.request.use((config) => {
 
   return config;
 });
+
+// Meeting API helpers
+export const createMeeting = (meetingData) => api.post("/api/meetings", meetingData);
+export const getMyMeetings = () => api.get("/api/meetings/my-meetings");
 
 export default api;

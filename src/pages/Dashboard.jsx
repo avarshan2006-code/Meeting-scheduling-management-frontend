@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock, Users, RefreshCw } from "lucide-react";
+import { CalendarDays, Clock, Users, RefreshCw, Plus, X } from "lucide-react";
 import Navbar from "../components/Navbar";
-import api from "../services/api";
+import api, { createMeeting, getMyMeetings } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
 function Dashboard() {
@@ -12,6 +11,16 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  // Create Meeting form state
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    startTime: "",
+    endTime: "",
+  });
 
   const role = user?.role?.toUpperCase();
   const isOrganizer = role === "ORGANIZER";
@@ -24,7 +33,7 @@ function Dashboard() {
       let response;
 
       if (isOrganizer) {
-        response = await api.get("/api/meetings/my-meetings");
+        response = await getMyMeetings();
       } else {
         response = await api.get("/api/meetings");
       }
@@ -33,7 +42,7 @@ function Dashboard() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to load meetings. Please try again."
+          "Unable to load meetings. Please try again."
       );
     } finally {
       setLoading(false);
@@ -43,6 +52,49 @@ function Dashboard() {
   useEffect(() => {
     fetchMeetings();
   }, [isOrganizer]);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleCreateMeeting = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+
+    if (new Date(formData.endTime) <= new Date(formData.startTime)) {
+      setError("End time must be after start time.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      await createMeeting({
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+      });
+
+      setMessage("Meeting created successfully!");
+      setFormData({
+        title: "",
+        description: "",
+        startTime: "",
+        endTime: "",
+      });
+      setShowCreateForm(false);
+      await fetchMeetings();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to create meeting. Please check your inputs and try again."
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const joinMeeting = async (meetingId) => {
     setMessage("");
@@ -54,8 +106,7 @@ function Dashboard() {
       setMessage("Successfully joined the meeting!");
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        "Unable to join this meeting."
+        err.response?.data?.message || "Unable to join this meeting."
       );
     }
   };
@@ -83,9 +134,7 @@ function Dashboard() {
             </p>
           </div>
 
-          <span className="role-badge">
-            {role || "USER"}
-          </span>
+          <span className="role-badge">{role || "USER"}</span>
         </div>
 
         <div className="dashboard-stats">
@@ -117,14 +166,112 @@ function Dashboard() {
               </p>
             </div>
 
-            <button className="refresh-button" onClick={fetchMeetings}>
-              <RefreshCw size={16} />
-              Refresh
-            </button>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+              {isOrganizer && (
+                <button
+                  className="join-button"
+                  style={{ display: "flex", alignItems: "center", gap: "6px", width: "auto", marginTop: 0 }}
+                  onClick={() => {
+                    setShowCreateForm((prev) => !prev);
+                    setError("");
+                    setMessage("");
+                  }}
+                >
+                  {showCreateForm ? <X size={16} /> : <Plus size={16} />}
+                  {showCreateForm ? "Cancel" : "Create Meeting"}
+                </button>
+              )}
+
+              <button className="refresh-button" onClick={fetchMeetings}>
+                <RefreshCw size={16} />
+                Refresh
+              </button>
+            </div>
           </div>
 
           {message && <div className="success-message">{message}</div>}
           {error && <div className="error-message">{error}</div>}
+
+          {isOrganizer && showCreateForm && (
+            <form
+              onSubmit={handleCreateMeeting}
+              style={{
+                background: "#fff",
+                padding: "20px",
+                borderRadius: "12px",
+                marginBottom: "24px",
+                boxShadow: "0 2px 10px rgba(0, 0, 0, 0.06)",
+                display: "grid",
+                gap: "14px",
+              }}
+            >
+              <h3 style={{ margin: 0 }}>Create a New Meeting</h3>
+
+              <div style={{ display: "grid", gap: "6px" }}>
+                <label htmlFor="title">Meeting Title</label>
+                <input
+                  id="title"
+                  name="title"
+                  type="text"
+                  required
+                  placeholder="e.g., Sprint Planning"
+                  value={formData.title}
+                  onChange={handleInputChange}
+                  style={{ padding: "10px", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                />
+              </div>
+
+              <div style={{ display: "grid", gap: "6px" }}>
+                <label htmlFor="description">Description</label>
+                <textarea
+                  id="description"
+                  name="description"
+                  rows={3}
+                  placeholder="Add an agenda or short description..."
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  style={{ padding: "10px", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+                <div style={{ display: "grid", gap: "6px" }}>
+                  <label htmlFor="startTime">Start Time</label>
+                  <input
+                    id="startTime"
+                    name="startTime"
+                    type="datetime-local"
+                    required
+                    value={formData.startTime}
+                    onChange={handleInputChange}
+                    style={{ padding: "10px", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                  />
+                </div>
+
+                <div style={{ display: "grid", gap: "6px" }}>
+                  <label htmlFor="endTime">End Time</label>
+                  <input
+                    id="endTime"
+                    name="endTime"
+                    type="datetime-local"
+                    required
+                    value={formData.endTime}
+                    onChange={handleInputChange}
+                    style={{ padding: "10px", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={creating}
+                className="join-button"
+                style={{ width: "fit-content", padding: "10px 20px", marginTop: "4px" }}
+              >
+                {creating ? "Creating..." : "Save Meeting"}
+              </button>
+            </form>
+          )}
 
           {loading ? (
             <p className="loading-text">Loading meetings...</p>
